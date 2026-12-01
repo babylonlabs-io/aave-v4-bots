@@ -16,7 +16,7 @@ import {LiquidationRouter} from "../contracts/LiquidationRouter.sol";
 ///        LENS_ADDRESS=0x…                # AaveAdapterLiquidationPreview; the router reads the adapter/spoke from it
 ///        VAULT_SWAP_ADDRESS=0x…          # the BTCVaultSwap (LLP) the seized vault is sold to
 ///        forge script scripts/DeployLiquidationRouter.s.sol:DeployLiquidationRouter \
-///          --rpc-url "$RPC_URL" --account "$DEPLOYER" --sender "$DEPLOYER_ADDRESS" --broadcast
+///          --rpc-url "$RPC_URL" --private-key "$DEPLOYER_PRIVATE_KEY" --broadcast
 ///
 ///      The router still needs its venues before it can fund anything — a `UniswapV4SwapVenue` (or
 ///      equivalent) per debt token, plus the WBTC flash-loan venue for the LLP fairness payment.

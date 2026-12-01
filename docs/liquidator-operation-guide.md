@@ -126,7 +126,7 @@ Flash funding repays the debt through a `LiquidationRouter`. Deploy it once:
 git submodule update --init --recursive
 
 export LIQUIDATION_ROUTER_OWNER=0x...   # receives swept profits
-export LIQUIDATION_ROUTER_EXCUTOR=0x...  # this bot's signer: the only permitted caller
+export LIQUIDATION_ROUTER_EXECUTOR=0x...  # this bot's signer: the only permitted caller
 export LENS_ADDRESS=0x...               # AaveAdapterLiquidationPreview
 export VAULT_SWAP_ADDRESS=0x...         # BTCVaultSwap (LLP)
 export DEPLOYER_PRIVATE_KEY=0x...
@@ -150,6 +150,15 @@ forge create contracts/WrappedVenue/UniswapV4SwapVenue.sol:UniswapV4SwapVenue \
 Put the two printed addresses in `LIQUIDATION_ROUTER_ADDRESS` and `FLASH_SWAP_VENUE_ADDRESS`. All
 constructor arguments are immutable. A router deployed for another signer or recipient must be redeployed.
 The owner and executor may be the same address.
+
+The deployment unit test checks that `run()` reads distinct owner and executor addresses from
+the environment and passes them, the lens and the LLP to the router:
+
+```bash
+forge test --match-path test/unit/DeployLiquidationRouter.t.sol
+```
+
+This tests deployment configuration, not command-line signing or a live broadcast.
 
 The bot does not verify `executor` at boot. A wrong executor shows as every flash probe reverting.
 Existing routers cannot be upgraded; redeploy the router and its bound venue to separate these roles.

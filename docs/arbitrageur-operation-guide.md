@@ -140,12 +140,11 @@ export ARBITRAGE_ROUTER_PAYER=0x...    # the treasury
 export WBTC_ADDRESS=0x...              # must match the LLP's EXIT_BTC()
 export VAULT_SWAP_ADDRESS=0x...        # trusted LLP
 export VAULT_KEEPER_ADDRESS=0x...      # trusted registered keeper
-export DEPLOYER=...                    # Foundry keystore account
-export DEPLOYER_ADDRESS=0x...
+export DEPLOYER_PRIVATE_KEY=0x...
 export RPC_URL=https://...
 
 forge script scripts/DeployArbitrageRouter.s.sol:DeployArbitrageRouter \
-  --rpc-url "$RPC_URL" --account "$DEPLOYER" --sender "$DEPLOYER_ADDRESS" --broadcast
+  --rpc-url "$RPC_URL" --private-key "$DEPLOYER_PRIVATE_KEY" --broadcast
 ```
 
 The script prints the router address. The treasury then approves it. The bot cannot do this, and

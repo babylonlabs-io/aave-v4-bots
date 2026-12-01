@@ -17,7 +17,7 @@ import {ArbitrageRouter} from "../contracts/ArbitrageRouter.sol";
 ///        VAULT_SWAP_ADDRESS=0x…       # trusted LLP
 ///        VAULT_KEEPER_ADDRESS=0x…     # trusted vault keeper
 ///        forge script scripts/DeployArbitrageRouter.s.sol:DeployArbitrageRouter \
-///          --rpc-url "$RPC_URL" --account "$DEPLOYER" --sender "$DEPLOYER_ADDRESS" --broadcast
+///          --rpc-url "$RPC_URL" --private-key "$DEPLOYER_PRIVATE_KEY" --broadcast
 ///
 ///      **The deploy is not the whole setup.** All constructor arguments are immutable, and
 ///      the router can move nothing until `payer` approves it:
@@ -35,8 +35,6 @@ contract DeployArbitrageRouter is Script {
         address wbtc = vm.envAddress("WBTC_ADDRESS");
         address vaultSwap = vm.envAddress("VAULT_SWAP_ADDRESS");
         address vaultKeeper = vm.envAddress("VAULT_KEEPER_ADDRESS");
-        address deployer = vm.envAddress("DEPLOYER_ADDRESS");
-
         vm.startBroadcast();
         router = deploy(signer, payer, wbtc, vaultSwap, vaultKeeper);
         vm.stopBroadcast();

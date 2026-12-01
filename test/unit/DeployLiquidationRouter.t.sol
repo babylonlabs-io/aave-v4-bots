@@ -14,7 +14,7 @@ contract DeployLiquidationRouterTest is Test {
         LensStub lens = new LensStub(address(0xADA), address(0x5B0));
         VaultSwapStub vaultSwap = new VaultSwapStub(address(0xB7C));
         vm.setEnv("LIQUIDATION_ROUTER_OWNER", vm.toString(owner));
-        vm.setEnv("LIQUIDATION_ROUTER_EXCUTOR", vm.toString(executor));
+        vm.setEnv("LIQUIDATION_ROUTER_EXECUTOR", vm.toString(executor));
         vm.setEnv("LENS_ADDRESS", vm.toString(address(lens)));
         vm.setEnv("VAULT_SWAP_ADDRESS", vm.toString(address(vaultSwap)));
 
