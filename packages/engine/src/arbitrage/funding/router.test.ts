@@ -22,6 +22,8 @@ function build(
     signer?: string;
     payer?: string;
     wbtc?: string;
+    allowedVaultSwap?: string;
+    allowedOnBehalfOf?: string;
     llpWbtc?: string;
     balance?: bigint;
     allowance?: bigint;
@@ -38,6 +40,8 @@ function build(
     signer: opts.signer ?? SIGNER,
     payer: opts.payer ?? PAYER,
     wbtc: opts.wbtc ?? WBTC,
+    allowedVaultSwap: opts.allowedVaultSwap ?? VAULT_SWAP,
+    allowedOnBehalfOf: opts.allowedOnBehalfOf ?? KEEPER,
   };
   const readContract = vi.fn(({ functionName }: { functionName: string }) => {
     if (functionName in immutables) return Promise.resolve(immutables[functionName]);
@@ -144,8 +148,38 @@ describe("RouterFunding", () => {
       ).rejects.toThrow(/pays in 0x9999999999999999999999999999999999999999, but WBTC_ADDRESS is/);
     });
 
-    // The router's WBTC is immutable; the LLP it pays is a per-call argument. A mismatch would
-    // reject every acquisition on-chain with nothing naming the cause.
+    it("refuses a router pinned to a different LLP", async () => {
+      const { funding } = build({
+        allowedVaultSwap: "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      });
+      await expect(funding.prepare()).rejects.toThrow(
+        /pins allowedVaultSwap to 0xaaaa.*but VAULT_SWAP_ADDRESS is/
+      );
+      expect(() => funding.spend(1n)).toThrow(/before prepare\(\)/);
+    });
+
+    it("refuses a router pinned to a different keeper", async () => {
+      const { funding } = build({
+        allowedOnBehalfOf: "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      });
+      await expect(funding.prepare()).rejects.toThrow(
+        /pins allowedOnBehalfOf to 0xaaaa.*but VAULT_KEEPER_ADDRESS is/
+      );
+      expect(() => funding.spend(1n)).toThrow(/before prepare\(\)/);
+    });
+
+    it("refuses to start when the router's pinned addresses cannot be read", async () => {
+      const { funding, readContract } = build();
+      const read = readContract.getMockImplementation();
+      readContract.mockImplementation((args) =>
+        args.functionName === "allowedVaultSwap"
+          ? Promise.reject(new Error("allowedVaultSwap getter unavailable"))
+          : read?.(args)
+      );
+      await expect(funding.prepare()).rejects.toThrow("allowedVaultSwap getter unavailable");
+      expect(() => funding.spend(1n)).toThrow(/before prepare\(\)/);
+    });
+
     it("refuses an LLP that settles in a different token than the router pays", async () => {
       await expect(
         build({ llpWbtc: "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" }).funding.prepare()

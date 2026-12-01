@@ -168,18 +168,29 @@ export class RouterFunding implements ArbitrageFunding {
    * them one reverted acquisition at a time costs gas and feeds the failure breaker.
    */
   async prepare(): Promise<void> {
-    const { publicClient, routerAddress, wbtcAddress, executor } = this.deps;
-    const read = <T>(functionName: "signer" | "payer" | "wbtc") =>
+    const {
+      publicClient,
+      routerAddress,
+      wbtcAddress,
+      vaultSwapAddress,
+      vaultKeeperAddress,
+      executor,
+    } = this.deps;
+    const read = (
+      functionName: "signer" | "payer" | "wbtc" | "allowedVaultSwap" | "allowedOnBehalfOf"
+    ) =>
       publicClient.readContract({
         address: routerAddress,
         abi: arbitrageRouterAbi,
         functionName,
-      }) as Promise<T>;
+      });
 
-    const [signer, payer, wbtc] = await Promise.all([
-      read<Address>("signer"),
-      read<Address>("payer"),
-      read<Address>("wbtc"),
+    const [signer, payer, wbtc, allowedVaultSwap, allowedOnBehalfOf] = await Promise.all([
+      read("signer"),
+      read("payer"),
+      read("wbtc"),
+      read("allowedVaultSwap"),
+      read("allowedOnBehalfOf"),
     ]);
 
     const same = (a: Address, b: Address) => a.toLowerCase() === b.toLowerCase();
@@ -219,11 +230,20 @@ export class RouterFunding implements ArbitrageFunding {
       );
     }
 
-    // The router's WBTC is immutable, but the `vaultSwap` it pays is an argument to each call — so
-    // the two can disagree, and the LLP would reject every acquisition. Checked here because the
-    // router is what the treasury approved, and it can only ever deliver its own token.
+    if (!same(allowedVaultSwap, vaultSwapAddress)) {
+      throw new Error(
+        `ArbitrageRouter ${routerAddress} pins allowedVaultSwap to ${allowedVaultSwap}, but VAULT_SWAP_ADDRESS is ${vaultSwapAddress}. The pinned address is immutable; use matching config or redeploy the router.`
+      );
+    }
+    if (!same(allowedOnBehalfOf, vaultKeeperAddress)) {
+      throw new Error(
+        `ArbitrageRouter ${routerAddress} pins allowedOnBehalfOf to ${allowedOnBehalfOf}, but VAULT_KEEPER_ADDRESS is ${vaultKeeperAddress}. The pinned address is immutable; use matching config or redeploy the router.`
+      );
+    }
+
+    // The trusted LLP must settle in the token the treasury approved the router to spend.
     const llpWbtc = (await publicClient.readContract({
-      address: this.deps.vaultSwapAddress,
+      address: vaultSwapAddress,
       abi: vaultSwapAbi,
       functionName: "EXIT_BTC",
     })) as Address;
