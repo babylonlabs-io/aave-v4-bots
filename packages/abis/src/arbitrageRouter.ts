@@ -80,10 +80,8 @@ export const arbitrageRouterAbi = [
     outputs: [{ name: "", type: "address" }],
     stateMutability: "view",
   },
-  // Proof that an acquisition happened, whoever submitted it. Load-bearing: `relay` is
-  // permissionless, so our own tx reverting no longer proves our money did not move — a third party
-  // may have submitted our signed message first. This is how that case is told apart from an
-  // ordinary lost race.
+  // Proof that an acquisition happened. The signer may submit multiple authorizations for a vault,
+  // so one reverting transaction does not prove that no other signed batch acquired it.
   {
     type: "event",
     name: "SwapWbtcToVault",

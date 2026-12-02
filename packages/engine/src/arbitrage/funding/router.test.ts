@@ -171,10 +171,11 @@ describe("RouterFunding", () => {
     it("refuses to start when the router's pinned addresses cannot be read", async () => {
       const { funding, readContract } = build();
       const read = readContract.getMockImplementation();
+      if (!read) throw new Error("readContract mock has no implementation");
       readContract.mockImplementation((args) =>
         args.functionName === "allowedVaultSwap"
           ? Promise.reject(new Error("allowedVaultSwap getter unavailable"))
-          : read?.(args)
+          : read(args)
       );
       await expect(funding.prepare()).rejects.toThrow("allowedVaultSwap getter unavailable");
       expect(() => funding.spend(1n)).toThrow(/before prepare\(\)/);

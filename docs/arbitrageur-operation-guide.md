@@ -169,11 +169,13 @@ new router's `allowedVaultSwap` and `allowedOnBehalfOf` against `VAULT_SWAP_ADDR
 `VAULT_KEEPER_ADDRESS` before granting approval or starting the bot. Both are immutable; changing
 either requires a new deployment.
 
-At boot the bot reads `signer`, `payer` and `wbtc` from the router. It fails if `signer` is not
-its key, if `payer` is its key, if `wbtc` differs from `WBTC_ADDRESS`, or if the payer has no
-allowance. An empty WBTC balance is a warning. The boot checks do not verify the two new address
-restrictions, so verify them explicitly before granting approval. All five are immutable: a
-mismatch is a redeploy.
+At boot the bot reads `signer`, `payer`, `wbtc`, `allowedVaultSwap` and `allowedOnBehalfOf` from
+the router. It fails if `signer` is not its key, if `payer` is its key, if `wbtc` differs from
+`WBTC_ADDRESS`, if `allowedVaultSwap` differs from `VAULT_SWAP_ADDRESS`, if `allowedOnBehalfOf`
+differs from `VAULT_KEEPER_ADDRESS`, or if the payer has no allowance. A failed getter read also
+prevents startup, including on older routers without the pinned-address getters. An empty WBTC
+balance is a warning. Verify the pinned addresses before granting approval, rather than relying
+on the later boot checks. All five addresses are immutable: use matching configuration or redeploy.
 
 Router funding is rejected under `EXECUTION_MODE=MANUAL`. The authorization needs a key the bot
 holds.

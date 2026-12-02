@@ -40,7 +40,9 @@ contract LiquidationRouter is VenueManager {
     ///      `swapDatas` dex-aggregator calls for the real transaction. Never use it on-chain.
     uint256 private constant MIN_PROFIT_REVERT_TAG = type(uint256).max;
 
-    /// @notice Recipient of all proceeds.
+    /// @notice Recipient of all swept proceeds. Funds already swept here are out of the executor's reach,
+    ///         but the executor controls each liquidation's swap calls and can redirect that liquidation's
+    ///         profit, so `executor` must be trusted with the proceeds of every liquidation it runs.
     address public immutable owner;
     /// @notice The only address allowed to run a liquidation.
     address public immutable executor;

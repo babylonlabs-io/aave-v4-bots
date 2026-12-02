@@ -88,11 +88,10 @@ const SCAN_REORG_MARGIN_BLOCKS = 12n;
  * A treasury supplies the WBTC; this process only authorizes and submits.
  *
  * The router pulls exactly the preview cost from its immutable `payer` and sweeps any residue back,
- * so the key this bot holds can direct the treasury's allowance but never receive it. That is a
- * smaller blast radius than holding the float, not an absent one: `vaultSwap` is an argument to the
- * signed call, so a compromised authorizer can point the router at a contract of its choosing and
- * burn the whole allowance. The treasury's approval is the bound, which is why it should be working
- * capital rather than unlimited.
+ * so a compromised authorizer can spend the treasury's allowance only on acquisitions through the
+ * pinned LLP for the pinned keeper. The LLP and its governance, and the keeper's BTC key, must still
+ * be trusted. The treasury's approval bounds that remaining exposure, which is why it should be
+ * working capital rather than unlimited.
  */
 export class RouterFunding implements ArbitrageFunding {
   readonly mode = "router" as const;
