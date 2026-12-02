@@ -44,8 +44,7 @@ export const arbitrageRouterAbi = [
     outputs: [],
     stateMutability: "nonpayable",
   },
-  // The three immutables. Read at boot and checked against config: a router pointed at a different
-  // payer or WBTC fails every acquisition on-chain with nothing to point at the cause.
+  // Read at boot and checked against config to catch deployment mismatches before acquisitions.
   {
     type: "function",
     name: "signer",
@@ -67,10 +66,22 @@ export const arbitrageRouterAbi = [
     outputs: [{ name: "", type: "address" }],
     stateMutability: "view",
   },
-  // Proof that an acquisition happened, whoever submitted it. Load-bearing: `relay` is
-  // permissionless, so our own tx reverting no longer proves our money did not move — a third party
-  // may have submitted our signed message first. This is how that case is told apart from an
-  // ordinary lost race.
+  {
+    type: "function",
+    name: "allowedVaultSwap",
+    inputs: [],
+    outputs: [{ name: "", type: "address" }],
+    stateMutability: "view",
+  },
+  {
+    type: "function",
+    name: "allowedOnBehalfOf",
+    inputs: [],
+    outputs: [{ name: "", type: "address" }],
+    stateMutability: "view",
+  },
+  // Proof that an acquisition happened. The signer may submit multiple authorizations for a vault,
+  // so one reverting transaction does not prove that no other signed batch acquired it.
   {
     type: "event",
     name: "SwapWbtcToVault",

@@ -1659,7 +1659,13 @@ describe("ArbitrageEngine + router funding", () => {
 
   function routerClients(capacity = CAPACITY) {
     const signTypedData = vi.fn().mockResolvedValue("0xsig");
-    const immutables: Record<string, unknown> = { signer: SIGNER, payer: PAYER, wbtc: WBTC };
+    const immutables: Record<string, unknown> = {
+      signer: SIGNER,
+      payer: PAYER,
+      wbtc: WBTC,
+      allowedVaultSwap: VAULT_SWAP,
+      allowedOnBehalfOf: KEEPER,
+    };
     const publicClient = {
       readContract: vi.fn(
         ({ functionName, args }: { functionName: string; args?: readonly unknown[] }) => {

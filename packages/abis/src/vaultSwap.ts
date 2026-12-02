@@ -41,8 +41,8 @@ export const vaultSwapAbi = [
     stateMutability: "view",
   },
   // The LLP's own WBTC, which it calls exitBTC. Read at boot under router funding: the router's
-  // WBTC is immutable while its `vaultSwap` is a per-call argument, so the two can disagree and
-  // every acquisition would revert.
+  // WBTC and its pinned LLP are both immutable, and if the LLP settles in a different token every
+  // acquisition would revert.
   {
     type: "function",
     name: "EXIT_BTC",

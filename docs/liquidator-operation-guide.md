@@ -125,7 +125,8 @@ Flash funding repays the debt through a `LiquidationRouter`. Deploy it once:
 ```bash
 git submodule update --init --recursive
 
-export LIQUIDATION_ROUTER_OWNER=0x...   # this bot's signer: the only address the router acts for
+export LIQUIDATION_ROUTER_OWNER=0x...   # receives swept profits
+export LIQUIDATION_ROUTER_EXECUTOR=0x...  # this bot's signer: the only permitted caller
 export LENS_ADDRESS=0x...               # AaveAdapterLiquidationPreview
 export VAULT_SWAP_ADDRESS=0x...         # BTCVaultSwap (LLP)
 export DEPLOYER_PRIVATE_KEY=0x...
@@ -147,9 +148,20 @@ forge create contracts/WrappedVenue/UniswapV4SwapVenue.sol:UniswapV4SwapVenue \
 ```
 
 Put the two printed addresses in `LIQUIDATION_ROUTER_ADDRESS` and `FLASH_SWAP_VENUE_ADDRESS`. All
-constructor arguments are immutable. A router deployed for another signer must be redeployed.
+constructor arguments are immutable. A router deployed for another signer or recipient must be redeployed.
+The owner and executor may be the same address.
 
-The bot does not verify `owner` at boot. A wrong owner shows as every flash probe reverting.
+The deployment unit test checks that `run()` reads distinct owner and executor addresses from
+the environment and passes them, the lens and the LLP to the router:
+
+```bash
+forge test --match-path test/unit/DeployLiquidationRouter.t.sol
+```
+
+This tests deployment configuration, not command-line signing or a live broadcast.
+
+The bot does not verify `executor` at boot. A wrong executor shows as every flash probe reverting.
+Existing routers cannot be upgraded; redeploy the router and its bound venue to separate these roles.
 
 The router always calls `liquidateWithLLP` on the `vaultSwap` it was deployed with. Boot fails if
 `IS_DIRECT_REDEMPTION=true` under flash funding. `BTC_REDEEM_KEY` and `LLP_ADDRESS` are unused.
@@ -285,7 +297,7 @@ For a native run, use `http://localhost:42069` and `localhost:5432` (§5.1). Und
 | Parameter | Description | Required | Default |
 |-----------|-------------|----------|---------|
 | `LIQUIDATION_FUNDING` | `inventory` repays from the signer's balances. `flash` repays through `LiquidationRouter`. The mode is never inferred: flash variables without `flash`, or `flash` without all four, fail at boot | No | `inventory` |
-| `LIQUIDATION_ROUTER_ADDRESS` | LiquidationRouter. Its `owner` must be this signer | flash | |
+| `LIQUIDATION_ROUTER_ADDRESS` | LiquidationRouter. Its `executor` must be this signer; profit is swept to its `owner` | flash | |
 | `FLASH_SWAP_VENUE_ADDRESS` | The `UniswapV4SwapVenue` bound to that router. One venue serves every pool | flash | |
 | `FLASH_SWAP_POOLS` | One `token:currency0:currency1:fee:tickSpacing[:hooks]` per debt token, comma-separated. Each pool must be WBTC/`<token>`; currencies in Uniswap order | flash | |
 | `WBTC_FLASH_LOAN_ADDRESS` | Venue WBTC is flash-loaned from for the LLP fairness payment | flash | |
@@ -680,7 +692,7 @@ the bot then skips a cycle when the indexer `/status` is not available or too fa
 | `liquidator_errors_total{type="positions_unscanned"}` | Probe batch failed, or probes reverted for a reason other than healthy | Read the indexer log. An oracle at zero or a wrong `LENS_ADDRESS` reverts every probe. Lower `POSITION_PROBE_CHUNK_SIZE` against a gas cap |
 | `tx_reverted` | Reverted with the position still open | Inspect the revert. Counts toward the breaker |
 | `race_lost` | Another liquidator took the position | Normal competition |
-| Every flash probe reverts | Router `owner` is not this signer, or a pool is not WBTC/`<token>` | Check the router and `FLASH_SWAP_POOLS` |
+| Every flash probe reverts | Router `executor` is not this signer, or a pool is not WBTC/`<token>` | Check the router and `FLASH_SWAP_POOLS` |
 | Bot does nothing under flash | Probes quote a profit of zero or less, so the candidate is skipped before any slippage bound applies | Check pool depth and the debt tokens in `FLASH_SWAP_POOLS`. Raising `FLASH_MAX_SLIPPAGE_BPS` does not help here |
 | `EADDRINUSE` on 9095 | Both services on one host with the kill switch on | Set a distinct `RISK_CONTROL_PORT` |
 
