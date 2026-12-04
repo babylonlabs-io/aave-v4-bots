@@ -3,10 +3,14 @@ import {
   type Hex,
   type PublicClient,
   concatHex,
+  decodeFunctionData,
   encodePacked,
   getAddress,
+  hexToBigInt,
+  hexToNumber,
   keccak256,
   size,
+  sliceHex,
 } from "viem";
 import { type ContractCall, encodeCall } from "./txSender";
 
@@ -55,6 +59,44 @@ export function buildMultiSendCall(calls: readonly ContractCall[]): ContractCall
     functionName: "multiSend",
     args: [packed],
   };
+}
+
+/** One call unpacked from a `multiSend` batch. */
+export interface MultiSendEntry {
+  operation: number;
+  to: Address;
+  value: bigint;
+  data: Hex;
+}
+
+/**
+ * Unpack `multiSend(bytes)` calldata into its calls, so an operator can review what a batch runs.
+ * Throws on any other selector, a truncated entry, or trailing bytes.
+ */
+export function decodeMultiSend(calldata: Hex): MultiSendEntry[] {
+  const { args } = decodeFunctionData({ abi: multiSendCallOnlyAbi, data: calldata });
+  const packed = args[0];
+  const total = size(packed);
+  const head = 1 + 20 + 32 + 32;
+  const entries: MultiSendEntry[] = [];
+  let at = 0;
+  while (at < total) {
+    if (total - at < head) throw new Error(`multiSend entry ${entries.length} is truncated`);
+    const length = hexToBigInt(sliceHex(packed, at + 53, at + head));
+    if (length > BigInt(total - at - head)) {
+      throw new Error(`multiSend entry ${entries.length} claims more data than the batch holds`);
+    }
+    const end = at + head + Number(length);
+    entries.push({
+      operation: hexToNumber(sliceHex(packed, at, at + 1)),
+      to: getAddress(sliceHex(packed, at + 1, at + 21)),
+      value: hexToBigInt(sliceHex(packed, at + 21, at + 53)),
+      data: length === 0n ? "0x" : sliceHex(packed, at + head, end),
+    });
+    at = end;
+  }
+  if (entries.length === 0) throw new Error("multiSend batch is empty");
+  return entries;
 }
 
 /**

@@ -358,6 +358,9 @@ calls from the Safe:
 
 The Safe keeps no allowance after the batch. `operator-cli` accepts operation `1` only for that
 address, and checks the code there against the canonical hash before it fixes an envelope.
+`operator-cli show` decodes the batch under `batch`: each call's target, function, and named
+arguments. Check the approve amount, the `onBehalfOf` keeper, and the trailing `approve(0)`
+before signing. A call it doesn't recognize shows `function: null` with its raw calldata.
 The bot checks that code at boot and refuses to start without it.
 
 Switching a running Safe deployment to this version: settle every live arbitrage `approval` and

@@ -6,9 +6,11 @@ import {
   computeSafeTxHash,
   decodeExecTransaction,
   hashPayload,
+  isMultiSendCallOnly,
 } from "@repo/execution";
 import type { SafeEnvelope, StateStore, TxIntent } from "@repo/persistence";
 import type { Address, Hex, PublicClient } from "viem";
+import { type BatchCallView, decodeBatch } from "./batchView";
 import type { OperatorSigner } from "./signer";
 
 // The operator-cli command brain — pure orchestration over the store, the signer seam, and chain
@@ -244,6 +246,8 @@ export interface ProposalView {
   safeTxIsNext?: boolean;
   /** For a `safe` row: the SafeTx operation to sign, `1` (DELEGATECALL) only for a MultiSend batch. */
   safeOperation?: 0 | 1;
+  /** For a MultiSendCallOnly batch: each call it runs, decoded, so the content can be reviewed. */
+  batch?: BatchCallView[];
 }
 
 /** Verify + render one proposal (read-only). For a not-yet-claimed Safe proposal, previews the
@@ -288,6 +292,7 @@ export async function showProposal(ctx: OperatorContext, id: string): Promise<Pr
     safeNonce,
     safeTxIsNext,
     safeOperation,
+    batch: isMultiSendCallOnly(payload.to) ? decodeBatch(payload.data) : undefined,
   };
 }
 

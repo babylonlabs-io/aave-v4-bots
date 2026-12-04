@@ -1,8 +1,11 @@
+import { erc20Abi, vaultSwapAbi } from "@repo/abis";
 import type { ProposedTx } from "@repo/execution";
 import {
   MULTI_SEND_CALL_ONLY,
+  buildMultiSendCall,
   buildSafeExecution,
   computeSafeTxHash,
+  encodeCall,
   encodeExecTransaction,
   hashPayload,
 } from "@repo/execution";
@@ -464,17 +467,73 @@ describe("confirmProposal (external report-back)", () => {
       return { c, envelope };
     };
 
+    const VAULT_ID = `0x${"ab".repeat(32)}` as Hex;
+    const approve = (amount: bigint) =>
+      ({ address: OTHER, abi: erc20Abi, functionName: "approve", args: [TARGET, amount] }) as const;
+    const batchPayload = (...calls: Parameters<typeof buildMultiSendCall>[0]) =>
+      payload({ to: MULTI_SEND_CALL_ONLY, data: encodeCall(buildMultiSendCall(calls)).data });
+
     it("fixes, shows, and confirms DELEGATECALL for a MultiSendCallOnly batch", async () => {
-      const p = payload({ to: MULTI_SEND_CALL_ONLY });
+      const p = batchPayload(
+        approve(98_490n),
+        {
+          address: TARGET,
+          abi: vaultSwapAbi,
+          functionName: "swapExitBtcForVaultOnBehalf",
+          args: [VAULT_ID, 98_490n, EXECUTOR],
+        },
+        approve(0n)
+      );
       const { c, envelope } = await claimed(p);
       expect(envelope.operation).toBe(1);
       c.publicClient = fakeClient({ safeNonce: BigInt(envelope.safeNonce) });
-      expect((await ops.showProposal(c, idempotencyKey(input()))).safeOperation).toBe(1);
+      const view = await ops.showProposal(c, idempotencyKey(input()));
+      expect(view.safeOperation).toBe(1);
+      const common = { operation: 0, value: "0" };
+      expect(view.batch).toEqual([
+        { ...common, to: OTHER, function: "approve", args: { spender: TARGET, amount: "98490" } },
+        {
+          ...common,
+          to: TARGET,
+          function: "swapExitBtcForVaultOnBehalf",
+          args: { vaultId: VAULT_ID, maxExitBtcIn: "98490", onBehalfOf: EXECUTOR },
+        },
+        { ...common, to: OTHER, function: "approve", args: { spender: TARGET, amount: "0" } },
+      ]);
 
       const execData = encodeExecTransaction({ inner: p, params: envelope, signatures: "0x" });
       c.publicClient = fakeClient({ tx: { to: SAFE, input: execData } });
       await ops.confirmProposal(c, idempotencyKey(input()), SENT_TX);
       expect((await c.store.getIntent(idempotencyKey(input())))?.status).toBe("submitted");
+    });
+
+    it("shows a batched call it does not recognize as raw calldata", async () => {
+      const p = batchPayload({
+        address: SAFE,
+        abi: [
+          {
+            type: "function",
+            name: "poke",
+            inputs: [],
+            outputs: [],
+            stateMutability: "nonpayable",
+          },
+        ],
+        functionName: "poke",
+        args: [],
+      });
+      const { c, envelope } = await claimed(p);
+      c.publicClient = fakeClient({ safeNonce: BigInt(envelope.safeNonce) });
+      const view = await ops.showProposal(c, idempotencyKey(input()));
+      expect(view.batch).toEqual([
+        { operation: 0, to: SAFE, value: "0", function: null, data: "0x18178358" },
+      ]);
+    });
+
+    it("shows no batch for a plain CALL", async () => {
+      const { c, envelope } = await claimed(payload());
+      c.publicClient = fakeClient({ safeNonce: BigInt(envelope.safeNonce) });
+      expect((await ops.showProposal(c, idempotencyKey(input()))).batch).toBeUndefined();
     });
 
     it("rejects an executed DELEGATECALL to any other target", async () => {
@@ -493,7 +552,7 @@ describe("confirmProposal (external report-back)", () => {
     });
 
     it("rejects an executed CALL to MultiSendCallOnly, which would batch from the wrong sender", async () => {
-      const p = payload({ to: MULTI_SEND_CALL_ONLY });
+      const p = batchPayload(approve(0n));
       const { c, envelope } = await claimed(p);
       const tampered = encodeExecTransaction({
         inner: p,

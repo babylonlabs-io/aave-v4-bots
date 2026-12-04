@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   MULTI_SEND_CALL_ONLY,
   buildMultiSendCall,
+  decodeMultiSend,
   encodeCall,
   isMultiSendCallOnly,
   multiSendCallOnlyAbi,
@@ -41,5 +42,37 @@ describe("isMultiSendCallOnly", () => {
   it("matches the pinned address in any letter case, and nothing else", () => {
     expect(isMultiSendCallOnly(MULTI_SEND_CALL_ONLY.toLowerCase() as Hex)).toBe(true);
     expect(isMultiSendCallOnly("0x9641d764fc13c8B624c04430C7356C1C7C8102e2")).toBe(false);
+  });
+});
+
+describe("decodeMultiSend", () => {
+  const approve = (amount: bigint) =>
+    ({ address: WBTC, abi: approveAbi, functionName: "approve", args: [SPENDER, amount] }) as const;
+
+  it("unpacks every call that buildMultiSendCall packed, in order", () => {
+    const { data } = encodeCall(buildMultiSendCall([approve(5n), approve(0n)]));
+    const entries = decodeMultiSend(data);
+    expect(entries.map((e) => [e.operation, e.to, e.value])).toEqual([
+      [0, WBTC, 0n],
+      [0, WBTC, 0n],
+    ]);
+    expect(entries.map((e) => e.data)).toEqual([
+      encodeCall(approve(5n)).data,
+      encodeCall(approve(0n)).data,
+    ]);
+  });
+
+  it("refuses a truncated entry and a length past the end of the batch", () => {
+    const { data } = encodeCall(buildMultiSendCall([approve(5n)]));
+    const { args } = decodeFunctionData({ abi: multiSendCallOnlyAbi, data });
+    const packed = args[0] as Hex;
+    const rewrap = (bytes: Hex) =>
+      encodeCall({ ...buildMultiSendCall([approve(5n)]), args: [bytes] }).data;
+    expect(() => decodeMultiSend(rewrap(packed.slice(0, 2 + 2 * 40) as Hex))).toThrow(/truncated/);
+    expect(() => decodeMultiSend(rewrap(packed.slice(0, -2) as Hex))).toThrow(/more data/);
+  });
+
+  it("refuses calldata that is not multiSend", () => {
+    expect(() => decodeMultiSend(encodeCall(approve(1n)).data)).toThrow();
   });
 });
