@@ -1,7 +1,7 @@
 import type { ContractCall } from "@repo/execution";
 import type { Logger } from "@repo/logger";
 import type { RiskGate, TokenSpend } from "@repo/risk";
-import type { Address, Hex, PublicClient } from "viem";
+import type { Address, Hex, PublicClient, StateOverride } from "viem";
 import type { AllowanceResult, Executor } from "../../shared/executor";
 import type { ArbitrageMetrics } from "../engine";
 
@@ -128,6 +128,12 @@ export interface ArbitrageFunding {
 export interface AcquisitionCall {
   call: ContractCall;
   authorizationId?: Hex;
+  /**
+   * How to estimate `call` when it cannot be estimated as sent. A Safe batch is DELEGATECALLed,
+   * so it runs as the Safe: estimate the same calldata against `address` (the Safe) with
+   * MultiSendCallOnly's code placed there by `stateOverride`.
+   */
+  estimate?: { address: Address; stateOverride: StateOverride };
 }
 
 /**
