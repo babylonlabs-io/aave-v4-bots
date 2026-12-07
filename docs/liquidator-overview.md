@@ -164,8 +164,8 @@ with the fairness payment as the cap. When there is a fairness
 payment, a separate flash *loan* (`WBTC_FLASH_LOAN_ADDRESS`) covers it,
 repaid in WBTC. When WBTC is itself the debt token, the router borrows
 the debt and the fairness payment together through that one WBTC
-venue. Profit is swept to the router's `owner`, which must be the
-bot's signer.
+venue. Profit is swept to the router's `owner`; the router's immutable
+`executor` must be the bot's signer. The two addresses may be the same.
 
 Two consequences worth knowing before switching:
 
@@ -252,7 +252,7 @@ The bot automates monitoring and execution.
 | `LENS_ADDRESS` | AaveAdapterLiquidationPreview address | Yes | — |
 | `WBTC_ADDRESS` | WBTC token address | Yes | — |
 | `LIQUIDATION_FUNDING` | `inventory` (repay from own balances) or `flash` (repay via `LiquidationRouter`). The only thing that selects the mode — the flash variables below are never inferred from | No | `inventory` |
-| `LIQUIDATION_ROUTER_ADDRESS` | LiquidationRouter; its `owner` must be this bot's signer | flash | — |
+| `LIQUIDATION_ROUTER_ADDRESS` | LiquidationRouter; its `executor` must be this bot's signer, and profit is swept to its `owner` | flash | — |
 | `FLASH_SWAP_VENUE_ADDRESS` | UniswapV4SwapVenue bound to that router | flash | — |
 | `FLASH_SWAP_POOLS` | `token:currency0:currency1:fee:tickSpacing[:hooks]`; each must be WBTC/`<token>` | flash | — |
 | `WBTC_FLASH_LOAN_ADDRESS` | Venue WBTC is flash-loaned from for the LLP fairness payment | flash | — |
